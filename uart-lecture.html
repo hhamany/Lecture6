@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lecture 06 — Serial Communication in AVR</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#ffffff;--bg2:#f5f4f0;--bg3:#eeecea;
+  --text:#1a1a18;--text2:#5a5955;--text3:#8a8880;
+  --border:#e0deda;--border2:#c8c6c0;
+  --blue-bg:#e6f1fb;--blue-text:#0c447c;--blue-border:#85b7eb;
+  --teal-bg:#e1f5ee;--teal-text:#085041;--teal-border:#5dcaa5;
+  --amber-bg:#faeeda;--amber-text:#633806;--amber-border:#ef9f27;
+  --purple-bg:#eeedfe;--purple-text:#3c3489;--purple-border:#afa9ec;
+  --coral-bg:#faece7;--coral-text:#712b13;--coral-border:#f0997b;
+  --green-bg:#eaf3de;--green-text:#27500a;--green-border:#97c459;
+  --red-bg:#fcebeb;--red-text:#791f1f;--red-border:#f09595;
+  --radius:8px;--radius-lg:12px;
+  --font:'Segoe UI',system-ui,-apple-system,sans-serif;
+  --mono:'Consolas','Fira Mono',monospace;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#1c1b19;--bg2:#252420;--bg3:#2e2d2a;
+    --text:#e8e6e0;--text2:#a8a69e;--text3:#6e6c66;
+    --border:#38362f;--border2:#504e46;
+    --blue-bg:#0c2a4a;--blue-text:#85b7eb;--blue-border:#185fa5;
+    --teal-bg:#042e22;--teal-text:#5dcaa5;--teal-border:#0f6e56;
+    --amber-bg:#2a1e08;--amber-text:#fac775;--amber-border:#854f0b;
+    --purple-bg:#1a1840;--purple-text:#afa9ec;--purple-border:#534ab7;
+    --coral-bg:#2a1208;--coral-text:#f0997b;--coral-border:#993c1d;
+    --green-bg:#142208;--green-text:#c0dd97;--green-border:#3b6d11;
+    --red-bg:#280e0e;--red-text:#f09595;--red-border:#a32d2d;
+  }
+}
+body{font-family:var(--font);color:var(--text);background:var(--bg3);line-height:1.6;min-height:100vh}
+a{color:var(--blue-text)}
+
+/* Layout */
+.site-header{background:var(--bg);border-bottom:1px solid var(--border);padding:0 24px;position:sticky;top:0;z-index:100}
+.header-inner{max-width:900px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;height:56px}
+.logo{font-size:15px;font-weight:600;color:var(--text)}
+.logo span{color:var(--blue-text)}
+.site-main{max-width:900px;margin:0 auto;padding:24px 16px 60px}
+
+/* Nav tabs */
+.tab-nav{display:flex;gap:4px;flex-wrap:wrap;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:6px;margin-bottom:24px}
+.tab-btn{padding:8px 18px;font-size:13px;border-radius:var(--radius);border:none;background:transparent;color:var(--text2);cursor:pointer;font-family:var(--font);transition:all .15s;font-weight:500}
+.tab-btn:hover{background:var(--bg2);color:var(--text)}
+.tab-btn.active{background:var(--blue-bg);color:var(--blue-text)}
+
+/* Sections */
+.section{display:none}
+.section.visible{display:block}
+
+/* Hero */
+.hero{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:32px 28px;margin-bottom:20px}
+.badge{display:inline-block;font-size:11px;font-weight:600;padding:4px 12px;border-radius:20px;background:var(--blue-bg);color:var(--blue-text);margin-bottom:12px;letter-spacing:.3px;text-transform:uppercase}
+.hero h1{font-size:26px;font-weight:700;margin-bottom:8px;line-height:1.3}
+.hero p{color:var(--text2);font-size:15px}
+
+/* Stats */
+.stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px}
+.stat{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;text-align:center}
+.stat-val{font-size:28px;font-weight:700;color:var(--blue-text)}
+.stat-lbl{font-size:12px;color:var(--text3);margin-top:4px}
+
+/* Cards */
+.card{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px 22px;margin-bottom:16px}
+.card h3{font-size:15px;font-weight:600;margin-bottom:12px;color:var(--text)}
+
+/* Section headings */
+h2{font-size:20px;font-weight:700;margin:4px 0 16px}
+
+/* Tags */
+.tag-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.tag{font-size:11px;font-weight:600;padding:4px 10px;border-radius:20px}
+.tag-blue{background:var(--blue-bg);color:var(--blue-text)}
+.tag-teal{background:var(--teal-bg);color:var(--teal-text)}
+.tag-amber{background:var(--amber-bg);color:var(--amber-text)}
+.tag-purple{background:var(--purple-bg);color:var(--purple-text)}
+.tag-coral{background:var(--coral-bg);color:var(--coral-text)}
+
+/* Protocol compare */
+.proto-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}
+.proto-card{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;text-align:center}
+.proto-card h4{font-size:15px;font-weight:700;margin-bottom:8px}
+.proto-card p{font-size:12px;color:var(--text2);margin:3px 0}
+
+/* Tables */
+.data-table{width:100%;border-collapse:collapse;font-size:13px}
+.data-table th{text-align:left;padding:10px 12px;font-weight:600;font-size:12px;color:var(--text3);border-bottom:1px solid var(--border);background:var(--bg2)}
+.data-table td{padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:top;color:var(--text2)}
+.data-table tr:last-child td{border-bottom:none}
+.data-table td:first-child{font-weight:500;color:var(--text)}
+code{font-family:var(--mono);font-size:12px;background:var(--bg2);padding:1px 5px;border-radius:4px;color:var(--blue-text)}
+
+/* Frame visual */
+.frame-wrap{display:flex;border:1px solid var(--border2);border-radius:var(--radius);overflow:hidden;margin:14px 0;font-size:12px}
+.frame-cell{flex:1;padding:10px 4px;text-align:center;border-right:1px solid var(--border)}
+.frame-cell:last-child{border-right:none}
+.fc-lbl{font-size:10px;color:var(--text3);margin-bottom:3px;font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.fc-val{font-weight:700;font-size:13px}
+
+/* Bits row */
+.bits-row{display:flex;gap:4px;margin:10px 0}
+.bit{flex:1;background:var(--bg2);border:1px solid var(--border);border-radius:5px;padding:6px 2px;text-align:center;font-size:10px;font-family:var(--mono);font-weight:600;color:var(--text2)}
+.bit.hi{background:var(--blue-bg);border-color:var(--blue-border);color:var(--blue-text)}
+.bit.med{background:var(--teal-bg);border-color:var(--teal-border);color:var(--teal-text)}
+
+/* Code blocks */
+.code-block{background:#1e1e1e;color:#d4d4d4;border-radius:var(--radius-lg);padding:18px 20px;font-family:var(--mono);font-size:13px;line-height:1.8;margin:12px 0;overflow-x:auto}
+.ck{color:#569cd6}
+.cf{color:#4ec9b0}
+.cn{color:#b5cea8}
+.cc{color:#6a9955;font-style:italic}
+.cs{color:#ce9178}
+
+/* Reg name */
+.reg-id{font-family:var(--mono);font-size:13px;font-weight:700;padding:2px 8px;border-radius:5px;display:inline-block}
+.reg-blue{background:var(--blue-bg);color:var(--blue-text)}
+.reg-teal{background:var(--teal-bg);color:var(--teal-text)}
+.reg-purple{background:var(--purple-bg);color:var(--purple-text)}
+.reg-amber{background:var(--amber-bg);color:var(--amber-text)}
+.reg-coral{background:var(--coral-bg);color:var(--coral-text)}
+
+/* Connection diagram */
+.conn-diagram{background:var(--bg2);border-radius:var(--radius-lg);padding:20px;display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:center;margin:12px 0}
+.conn-box{border-radius:var(--radius-lg);padding:16px;text-align:center;border:1px solid var(--border)}
+.conn-mid{text-align:center;font-size:12px;color:var(--text2)}
+.wire{margin:4px 0;font-family:var(--mono);font-size:12px}
+
+/* Formula box */
+.formula{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;text-align:center;font-family:var(--mono);font-size:16px;font-weight:600;margin:12px 0;color:var(--text)}
+
+/* MCQ */
+.mcq-q{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px 22px;margin-bottom:16px}
+.mcq-num{font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+.mcq-text{font-size:15px;font-weight:600;margin-bottom:16px;line-height:1.5;color:var(--text)}
+.mcq-opts{display:flex;flex-direction:column;gap:8px}
+.mcq-opt{display:flex;align-items:flex-start;gap:12px;padding:11px 14px;border-radius:var(--radius);border:1px solid var(--border);cursor:pointer;font-size:13px;line-height:1.5;background:transparent;width:100%;text-align:left;color:var(--text);font-family:var(--font);transition:all .15s}
+.mcq-opt:hover:not([disabled]){background:var(--bg2);border-color:var(--border2)}
+.mcq-opt.correct{background:var(--green-bg);border-color:var(--green-border);color:var(--green-text)}
+.mcq-opt.wrong{background:var(--red-bg);border-color:var(--red-border);color:var(--red-text)}
+.mcq-opt.show-correct{background:var(--green-bg);border-color:var(--green-border);color:var(--green-text);opacity:.7}
+.opt-circle{width:24px;height:24px;min-width:24px;border-radius:50%;background:var(--bg2);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.mcq-opt.correct .opt-circle{background:#639922;border-color:#639922;color:#fff}
+.mcq-opt.wrong .opt-circle{background:#e24b4a;border-color:#e24b4a;color:#fff}
+.mcq-opt.show-correct .opt-circle{background:#639922;border-color:#639922;color:#fff}
+.mcq-fb{margin-top:12px;padding:12px 14px;border-radius:var(--radius);font-size:13px;display:none;line-height:1.6}
+.mcq-fb.show{display:block}
+.fb-ok{background:var(--green-bg);color:var(--green-text);border:1px solid var(--green-border)}
+.fb-err{background:var(--red-bg);color:var(--red-text);border:1px solid var(--red-border)}
+
+/* Progress */
+.progress-bar{height:5px;background:var(--bg3);border-radius:3px;margin-bottom:20px;overflow:hidden;border:1px solid var(--border)}
+.progress-fill{height:100%;background:var(--blue-text);border-radius:3px;transition:width .3s}
+
+/* Score */
+.score-card{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:32px;text-align:center;margin-top:24px}
+.score-big{font-size:44px;font-weight:700;margin:10px 0}
+.score-sub{font-size:14px;color:var(--text2);margin-bottom:20px}
+.btn-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.btn{padding:10px 22px;border-radius:var(--radius);font-size:13px;cursor:pointer;border:1px solid var(--border2);background:var(--bg2);color:var(--text);font-family:var(--font);font-weight:500;transition:all .15s;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:var(--bg3)}
+.btn-primary{background:var(--blue-text);color:#fff;border-color:var(--blue-text)}
+.btn-primary:hover{opacity:.88}
+
+/* Two-col grid */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}
+.info-box{background:var(--bg2);border-radius:var(--radius);padding:12px 14px;font-size:12px}
+.info-box h5{font-size:12px;font-weight:600;margin-bottom:6px;color:var(--text)}
+.info-box p{color:var(--text2);margin:0;line-height:1.6}
+.info-box code{background:var(--bg3)}
+
+/* Step list */
+.steps{display:flex;flex-direction:column;gap:0}
+.step-item{display:flex;gap:0;position:relative}
+.step-item:not(:last-child)::after{content:'';position:absolute;left:15px;top:32px;width:2px;height:calc(100% - 16px);background:var(--border)}
+.step-dot{width:32px;height:32px;min-width:32px;border-radius:50%;background:var(--blue-bg);color:var(--blue-text);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-right:14px;z-index:1;border:2px solid var(--blue-border)}
+.step-body{padding-bottom:20px;flex:1}
+.step-body h4{font-size:14px;font-weight:600;margin-bottom:6px}
+.step-body p{font-size:13px;color:var(--text2);margin:0}
+
+/* Footer */
+.site-footer{background:var(--bg);border-top:1px solid var(--border);padding:20px 24px;text-align:center;font-size:12px;color:var(--text3)}
+
+/* Responsive */
+@media(max-width:600px){
+  .stats-grid,.proto-grid{grid-template-columns:1fr 1fr}
+  .two-col{grid-template-columns:1fr}
+  .conn-diagram{grid-template-columns:1fr;gap:8px}
+  .tab-btn{padding:7px 12px;font-size:12px}
+  .hero h1{font-size:20px}
+  .bits-row .bit{font-size:9px}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <div class="logo">AVR <span>Serial Comms</span> — Lecture 06</div>
+    <div style="font-size:12px;color:var(--text3)">New Mansoura University</div>
+  </div>
+</header>
+
+<main class="site-main">
+
+  <nav class="tab-nav">
+    <button class="tab-btn active" onclick="show('overview',this)">Overview</button>
+    <button class="tab-btn" onclick="show('uart',this)">UART / USART</button>
+    <button class="tab-btn" onclick="show('frame',this)">Frame Structure</button>
+    <button class="tab-btn" onclick="show('registers',this)">Registers</button>
+    <button class="tab-btn" onclick="show('code',this)">Code Examples</button>
+    <button class="tab-btn" onclick="show('quiz',this)">MCQ Quiz</button>
+  </nav>
+
+  <!-- OVERVIEW -->
+  <div id="sec-overview" class="section visible">
+    <div class="hero">
+      <div class="badge">Lecture 06 &mdash; ATmega32</div>
+      <h1>Serial Communication Interfaces in AVR Microcontrollers</h1>
+      <p>USART &middot; SPI &middot; I2C &mdash; New Mansoura University, Embedded Systems Course</p>
+    </div>
+    <div class="stats-grid">
+      <div class="stat"><div class="stat-val">3</div><div class="stat-lbl">Protocols covered</div></div>
+      <div class="stat"><div class="stat-val">2</div><div class="stat-lbl">Wires for UART</div></div>
+      <div class="stat"><div class="stat-val">115200</div><div class="stat-lbl">Max standard baud</div></div>
+    </div>
+    <h2>What is a communication protocol?</h2>
+    <div class="card">
+      <p style="font-size:14px;color:var(--text2)">A defined system that allows two or more entities to exchange data. Protocols specify rules for syntax, semantics, error handling, flow control, addressing, and routing.</p>
+      <div class="tag-row" style="margin-top:14px">
+        <span class="tag tag-blue">Data format</span>
+        <span class="tag tag-teal">Address mapping</span>
+        <span class="tag tag-amber">Flow control</span>
+        <span class="tag tag-purple">Sequence control</span>
+        <span class="tag tag-coral">Error detection</span>
+      </div>
+    </div>
+    <h2>The three AVR protocols</h2>
+    <div class="proto-grid">
+      <div class="proto-card" style="border-top:3px solid #378add">
+        <h4 style="color:var(--blue-text)">USART</h4>
+        <p>2 data wires</p><p>Async or sync</p><p style="font-size:11px;color:var(--text3);margin-top:6px">PC ↔ MCU, GPS, Bluetooth modules</p>
+      </div>
+      <div class="proto-card" style="border-top:3px solid #1d9e75">
+        <h4 style="color:var(--teal-text)">SPI</h4>
+        <p>4 wires</p><p>Synchronous only</p><p style="font-size:11px;color:var(--text3);margin-top:6px">Displays, Flash memory, SD cards</p>
+      </div>
+      <div class="proto-card" style="border-top:3px solid #7f77dd">
+        <h4 style="color:var(--purple-text)">I2C</h4>
+        <p>2 wires</p><p>Multi-device bus</p><p style="font-size:11px;color:var(--text3);margin-top:6px">Sensors, EEPROM, RTC modules</p>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Choosing the right protocol</h3>
+      <table class="data-table">
+        <tr><th>Factor</th><th>USART</th><th>SPI</th><th>I2C</th></tr>
+        <tr><td>Wire count</td><td>2</td><td>4</td><td>2</td></tr>
+        <tr><td>Speed</td><td>Medium</td><td>High</td><td>Low–Medium</td></tr>
+        <tr><td>Devices on bus</td><td>1 each</td><td>1 per CS pin</td><td>Up to 127</td></tr>
+        <tr><td>Clock</td><td>None (async)</td><td>Shared (SCLK)</td><td>Shared (SCL)</td></tr>
+        <tr><td>Duplex</td><td>Full</td><td>Full</td><td>Half</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- UART -->
+  <div id="sec-uart" class="section">
+    <h2>UART / USART</h2>
+    <div class="card">
+      <h3>Definitions</h3>
+      <p style="font-size:14px;color:var(--text2);margin-bottom:10px"><strong style="color:var(--text)">UART</strong> (Universal Asynchronous Receiver/Transmitter) — a hardware circuit inside the MCU that converts parallel data (from CPU) into serial bits for transmission, and vice versa on reception.</p>
+      <p style="font-size:14px;color:var(--text2)"><strong style="color:var(--text)">USART</strong> extends UART by also supporting synchronous mode, where both devices share a clock signal (XCK pin), allowing higher reliability and speed over short distances.</p>
+    </div>
+    <div class="card">
+      <h3>How two devices connect</h3>
+      <div class="conn-diagram">
+        <div class="conn-box" style="background:var(--blue-bg);border-color:var(--blue-border)">
+          <div style="font-size:14px;font-weight:700;color:var(--blue-text)">MCU (ATmega32)</div>
+          <div style="font-size:12px;color:var(--blue-text);margin-top:8px;font-family:var(--mono)">Tx &nbsp;&nbsp; Rx &nbsp;&nbsp; GND</div>
+        </div>
+        <div class="conn-mid">
+          <div class="wire" style="color:#185fa5">Tx ————→ Rx</div>
+          <div class="wire" style="color:#0f6e56">Rx ←———— Tx</div>
+          <div style="font-size:10px;margin-top:8px;color:var(--text3)">GND — GND</div>
+          <div style="font-size:10px;color:var(--text3);margin-top:4px">(wires cross!)</div>
+        </div>
+        <div class="conn-box" style="background:var(--teal-bg);border-color:var(--teal-border)">
+          <div style="font-size:14px;font-weight:700;color:var(--teal-text)">PC / Device</div>
+          <div style="font-size:12px;color:var(--teal-text);margin-top:8px;font-family:var(--mono)">Rx &nbsp;&nbsp; Tx &nbsp;&nbsp; GND</div>
+        </div>
+      </div>
+      <p style="font-size:13px;color:var(--text3)">Shift registers on both sides handle the serial ↔ parallel conversion. No external clock needed in async mode.</p>
+    </div>
+    <div class="card">
+      <h3>Duplex modes</h3>
+      <div class="two-col">
+        <div class="info-box"><h5>Simplex</h5><p>Data flows in one direction only. E.g. sensor → MCU only.</p></div>
+        <div class="info-box"><h5>Half-duplex</h5><p>Both directions, but not at the same time.</p></div>
+        <div class="info-box"><h5>Full-duplex</h5><p>Both directions simultaneously — standard UART mode.</p></div>
+        <div class="info-box"><h5>Asynchronous</h5><p>No shared clock. Both sides must agree on the same baud rate.</p></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Baud rate</h3>
+      <p style="font-size:14px;color:var(--text2);margin-bottom:12px">Speed is measured in bits per second (bps). Both devices must use the same baud rate or data will be garbled. Standard rates:</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+        <span class="tag tag-blue">4800</span><span class="tag tag-blue">9600</span><span class="tag tag-blue">19200</span><span class="tag tag-blue">57600</span><span class="tag tag-blue">115200</span>
+      </div>
+      <div class="formula">UBRR = F_CPU / (16 &times; Baud) &minus; 1</div>
+      <div class="info-box" style="margin-top:10px">
+        <h5>Example: 9600 baud at 16 MHz</h5>
+        <p><code>UBRR = 16,000,000 / (16 &times; 9600) &minus; 1 = 104.17 &minus; 1 &asymp; <strong>103</strong></code></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- FRAME -->
+  <div id="sec-frame" class="section">
+    <h2>UART frame structure</h2>
+    <p style="font-size:14px;color:var(--text2);margin-bottom:16px">Every byte is wrapped in a frame. The receiver detects the start bit, samples each data bit at the correct time, checks parity, then waits for the stop bit.</p>
+    <div class="card">
+      <h3>Visual frame layout</h3>
+      <div class="frame-wrap">
+        <div class="frame-cell" style="background:var(--bg2);max-width:60px"><div class="fc-lbl">idle</div><div class="fc-val" style="color:var(--text3)">HIGH</div></div>
+        <div class="frame-cell" style="background:var(--coral-bg);max-width:64px"><div class="fc-lbl">start</div><div class="fc-val" style="color:var(--coral-text)">0</div></div>
+        <div class="frame-cell" style="background:var(--blue-bg);flex:3"><div class="fc-lbl">data bits (5–9, usually 8) &mdash; LSB first</div><div class="fc-val" style="color:var(--blue-text);font-family:var(--mono);font-size:12px;letter-spacing:2px">b0 &nbsp;b1 &nbsp;b2 &nbsp;b3 &nbsp;b4 &nbsp;b5 &nbsp;b6 &nbsp;b7</div></div>
+        <div class="frame-cell" style="background:var(--amber-bg);max-width:72px"><div class="fc-lbl">parity</div><div class="fc-val" style="color:var(--amber-text);font-size:11px">optional</div></div>
+        <div class="frame-cell" style="background:var(--teal-bg);max-width:64px"><div class="fc-lbl">stop</div><div class="fc-val" style="color:var(--teal-text)">1</div></div>
+        <div class="frame-cell" style="background:var(--bg2);max-width:60px"><div class="fc-lbl">idle</div><div class="fc-val" style="color:var(--text3)">HIGH</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Bit-by-bit reference</h3>
+      <table class="data-table">
+        <tr><th>Field</th><th>Value</th><th>Purpose</th></tr>
+        <tr><td><span class="tag tag-coral" style="font-size:11px">Start bit</span></td><td><code>always 0</code></td><td>Signals frame start; transitions from idle HIGH to LOW, waking the receiver</td></tr>
+        <tr><td><span class="tag tag-blue" style="font-size:11px">Data bits</span></td><td><code>LSB first</code></td><td>Payload — usually 8 bits (1 byte). Can be 5, 6, 7, 8, or 9 bits</td></tr>
+        <tr><td><span class="tag tag-amber" style="font-size:11px">Parity bit</span></td><td><code>0 or 1</code></td><td>Optional error check: even parity, odd parity, or disabled</td></tr>
+        <tr><td><span class="tag tag-teal" style="font-size:11px">Stop bit(s)</span></td><td><code>always 1</code></td><td>1 or 2 bits. Marks end of frame; returns line to idle HIGH</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>Parity modes</h3>
+      <div class="two-col">
+        <div class="info-box"><h5>Even parity</h5><p>Parity bit is set so total number of 1-bits (including parity) is even.</p></div>
+        <div class="info-box"><h5>Odd parity</h5><p>Parity bit is set so total number of 1-bits is odd.</p></div>
+        <div class="info-box"><h5>No parity</h5><p>Parity bit omitted. Most common in practice (shorter frames, faster).</p></div>
+        <div class="info-box"><h5>Error detection limit</h5><p>Parity only detects single-bit errors. For robust error handling use CRC.</p></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Example: sending 'A' (0x41)</h3>
+      <p style="font-size:13px;color:var(--text2);margin-bottom:10px">0x41 = 01000001 binary. Sent LSB first = 1, 0, 0, 0, 0, 0, 1, 0</p>
+      <div class="code-block">Idle:  ‾‾‾‾‾‾‾‾‾‾‾
+Start:          _
+Data:            1 0 0 0 0 0 1 0   (LSB first)
+Stop:                              ‾‾</div>
+    </div>
+  </div>
+
+  <!-- REGISTERS -->
+  <div id="sec-registers" class="section">
+    <h2>USART registers (ATmega32)</h2>
+    <p style="font-size:14px;color:var(--text2);margin-bottom:20px">Five register groups control the entire USART peripheral. You configure them once in init, then use status flags during operation.</p>
+
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span class="reg-id reg-blue">UBRR0H / UBRR0L</span>
+        <span class="tag tag-blue">Baud rate</span>
+      </div>
+      <p style="font-size:13px;color:var(--text2);margin-bottom:10px">16-bit register split into high byte (UBRR0H, bits 11–8) and low byte (UBRR0L, bits 7–0). Stores the prescaler value.</p>
+      <div class="code-block"><span class="cc">// 9600 baud at 16 MHz → prescaler = 103</span>
+<span class="ck">#define</span> BAUD_PRESCALER ((F_CPU / (BAUDRATE * <span class="cn">16UL</span>)) - <span class="cn">1</span>)
+UBRR0H = (<span class="ck">uint8_t</span>)(BAUD_PRESCALER >> <span class="cn">8</span>);
+UBRR0L = (<span class="ck">uint8_t</span>) BAUD_PRESCALER;</div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span class="reg-id reg-teal">UCSR0A</span>
+        <span class="tag tag-teal">Status flags (read-only mostly)</span>
+      </div>
+      <div class="bits-row">
+        <div class="bit med">RXC</div><div class="bit med">TXC</div><div class="bit med">UDRE</div>
+        <div class="bit">FE</div><div class="bit">DOR</div><div class="bit">PE</div>
+        <div class="bit">U2X</div><div class="bit">MPCM</div>
+      </div>
+      <table class="data-table" style="margin-top:12px">
+        <tr><th>Bit</th><th>Name</th><th>Meaning</th></tr>
+        <tr><td>7</td><td><code>RXC0</code></td><td>Receive Complete — set when unread data is in UDR0. Poll before reading.</td></tr>
+        <tr><td>6</td><td><code>TXC0</code></td><td>Transmit Complete — set when transmit buffer is empty and shift register done.</td></tr>
+        <tr><td>5</td><td><code>UDRE0</code></td><td>Data Register Empty — set when UDR0 is ready for new data. Poll before writing.</td></tr>
+        <tr><td>4</td><td><code>FE0</code></td><td>Frame Error — stop bit was not 1. Indicates sync problem.</td></tr>
+        <tr><td>3</td><td><code>DOR0</code></td><td>Data OverRun — receive buffer full, incoming byte lost.</td></tr>
+        <tr><td>2</td><td><code>PE0</code></td><td>Parity Error — received parity bit doesn't match data.</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span class="reg-id reg-purple">UCSR0B</span>
+        <span class="tag tag-purple">Control — enable/disable + interrupts</span>
+      </div>
+      <div class="bits-row">
+        <div class="bit">RXCIE</div><div class="bit">TXCIE</div><div class="bit">UDRIE</div>
+        <div class="bit hi">RXEN</div><div class="bit hi">TXEN</div>
+        <div class="bit">UCSZ2</div><div class="bit">RXB8</div><div class="bit">TXB8</div>
+      </div>
+      <table class="data-table" style="margin-top:12px">
+        <tr><th>Bit</th><th>Name</th><th>Meaning</th></tr>
+        <tr><td>7</td><td><code>RXCIE0</code></td><td>RX Complete Interrupt Enable — fires ISR when RXC0 is set</td></tr>
+        <tr><td>6</td><td><code>TXCIE0</code></td><td>TX Complete Interrupt Enable — fires ISR when TXC0 is set</td></tr>
+        <tr><td>5</td><td><code>UDRIE0</code></td><td>Data Register Empty Interrupt Enable</td></tr>
+        <tr><td>4</td><td><code>RXEN0</code></td><td><strong>Receiver Enable</strong> — must be 1 to receive data</td></tr>
+        <tr><td>3</td><td><code>TXEN0</code></td><td><strong>Transmitter Enable</strong> — must be 1 to transmit data</td></tr>
+        <tr><td>2</td><td><code>UCSZ20</code></td><td>Character size MSB (combined with UCSZ1:0 in UCSR0C)</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span class="reg-id reg-amber">UCSR0C</span>
+        <span class="tag tag-amber">Frame format configuration</span>
+      </div>
+      <div class="bits-row">
+        <div class="bit">URSEL</div><div class="bit">UMSEL</div>
+        <div class="bit">UPM1</div><div class="bit">UPM0</div>
+        <div class="bit">USBS</div>
+        <div class="bit hi">UCSZ1</div><div class="bit hi">UCSZ0</div>
+        <div class="bit">UCPOL</div>
+      </div>
+      <div class="two-col" style="margin-top:12px">
+        <div class="info-box">
+          <h5>Character size (UCSZ2:1:0)</h5>
+          <p><code>0 1 1</code> → 8 bits (most common)<br><code>0 1 0</code> → 7 bits<br><code>1 1 1</code> → 9 bits</p>
+        </div>
+        <div class="info-box">
+          <h5>Parity (UPM1:0)</h5>
+          <p><code>0 0</code> → disabled<br><code>1 0</code> → even parity<br><code>1 1</code> → odd parity</p>
+        </div>
+        <div class="info-box">
+          <h5>Stop bits (USBS)</h5>
+          <p><code>0</code> → 1 stop bit (default)<br><code>1</code> → 2 stop bits</p>
+        </div>
+        <div class="info-box">
+          <h5>Mode (UMSEL)</h5>
+          <p><code>0</code> → Asynchronous (UART)<br><code>1</code> → Synchronous (USART)</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span class="reg-id reg-coral">UDR0</span>
+        <span class="tag tag-coral">Data I/O register</span>
+      </div>
+      <p style="font-size:14px;color:var(--text2)">The single data register that serves as both transmit buffer (write to it) and receive buffer (read from it). The hardware handles all serial bit-shifting automatically.</p>
+      <div class="two-col" style="margin-top:10px">
+        <div class="info-box"><h5>To transmit</h5><p>Wait for <code>UDRE0 = 1</code>, then write: <code>UDR0 = myByte;</code></p></div>
+        <div class="info-box"><h5>To receive</h5><p>Wait for <code>RXC0 = 1</code>, then read: <code>data = UDR0;</code></p></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Bit-shift trick explained</h3>
+      <p style="font-size:13px;color:var(--text2);margin-bottom:10px">How does <code>(1 &lt;&lt; RXEN0)</code> work? RXEN0 is just a number (4). The operation shifts binary 1 left by 4 positions:</p>
+      <div class="code-block"><span class="cc">// 1 in binary = 00000001</span>
+<span class="cc">// RXEN0 = 4</span>
+<span class="cc">// 1 &lt;&lt; 4  =  00010000  (bit 4 is now set)</span>
+
+UCSR0B = (<span class="cn">1</span> &lt;&lt; RXEN0) | (<span class="cn">1</span> &lt;&lt; TXEN0);
+<span class="cc">//       = 00010000  |  00001000</span>
+<span class="cc">//       = 00011000   (both bits set)</span></div>
+    </div>
+  </div>
+
+  <!-- CODE -->
+  <div id="sec-code" class="section">
+    <h2>Complete code example</h2>
+    <p style="font-size:14px;color:var(--text2);margin-bottom:20px">Sending and receiving a byte over USART — 8-bit data, no parity, 1 stop bit, 9600 baud at 16 MHz.</p>
+
+    <div class="steps">
+      <div class="step-item">
+        <div class="step-dot">1</div>
+        <div class="step-body">
+          <h4>Define constants and include header</h4>
+          <div class="code-block"><span class="ck">#include</span> &lt;avr/io.h&gt;
+
+<span class="ck">#define</span> F_CPU         <span class="cn">16000000UL</span>   <span class="cc">// CPU clock: 16 MHz</span>
+<span class="ck">#define</span> BAUDRATE      <span class="cn">9600</span>          <span class="cc">// desired baud rate</span>
+<span class="ck">#define</span> BAUD_PRESCALER ((F_CPU / (BAUDRATE * <span class="cn">16UL</span>)) - <span class="cn">1</span>)</div>
+        </div>
+      </div>
+
+      <div class="step-item">
+        <div class="step-dot">2</div>
+        <div class="step-body">
+          <h4>Initialize USART</h4>
+          <div class="code-block"><span class="ck">void</span> <span class="cf">USART_Init</span>() {
+    <span class="cc">// Step 1: set baud rate</span>
+    UBRR0H = (<span class="ck">uint8_t</span>)(BAUD_PRESCALER >> <span class="cn">8</span>);
+    UBRR0L = (<span class="ck">uint8_t</span>) BAUD_PRESCALER;
+
+    <span class="cc">// Step 2: enable receiver and transmitter</span>
+    UCSR0B = (<span class="cn">1</span> &lt;&lt; RXEN0) | (<span class="cn">1</span> &lt;&lt; TXEN0);
+
+    <span class="cc">// Step 3: set frame format — 8 data, no parity, 1 stop</span>
+    UCSR0C = (<span class="cn">3</span> &lt;&lt; UCSZ00);
+}</div>
+        </div>
+      </div>
+
+      <div class="step-item">
+        <div class="step-dot">3</div>
+        <div class="step-body">
+          <h4>Transmit a byte (polling)</h4>
+          <div class="code-block"><span class="ck">void</span> <span class="cf">USART_Transmit</span>(<span class="ck">uint8_t</span> data) {
+    <span class="cc">// Wait until transmit buffer is empty</span>
+    <span class="ck">while</span> (!(UCSR0A & (<span class="cn">1</span> &lt;&lt; UDRE0)));
+
+    <span class="cc">// Write data to register — hardware does the rest</span>
+    UDR0 = data;
+}</div>
+        </div>
+      </div>
+
+      <div class="step-item">
+        <div class="step-dot">4</div>
+        <div class="step-body">
+          <h4>Receive a byte (polling)</h4>
+          <div class="code-block"><span class="ck">uint8_t</span> <span class="cf">USART_Receive</span>() {
+    <span class="cc">// Wait until data has been received</span>
+    <span class="ck">while</span> (!(UCSR0A & (<span class="cn">1</span> &lt;&lt; RXC0)));
+
+    <span class="cc">// Return received byte from data register</span>
+    <span class="ck">return</span> UDR0;
+}</div>
+        </div>
+      </div>
+
+      <div class="step-item">
+        <div class="step-dot">5</div>
+        <div class="step-body">
+          <h4>Main program</h4>
+          <div class="code-block"><span class="ck">int</span> <span class="cf">main</span>() {
+    <span class="cf">USART_Init</span>();                         <span class="cc">// configure USART</span>
+
+    <span class="cf">USART_Transmit</span>(<span class="cs">'A'</span>);                  <span class="cc">// send character 'A'</span>
+
+    <span class="ck">uint8_t</span> rx = <span class="cf">USART_Receive</span>();     <span class="cc">// wait & receive</span>
+
+    <span class="ck">return</span> <span class="cn">0</span>;
+}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:8px">
+      <h3>Polling vs interrupts</h3>
+      <div class="two-col">
+        <div class="info-box">
+          <h5>Polling (used above)</h5>
+          <p>CPU loops waiting for the flag. Simple but blocks execution. Fine for simple programs.</p>
+        </div>
+        <div class="info-box">
+          <h5>Interrupt-driven</h5>
+          <p>Set RXCIE0 / TXCIE0 in UCSR0B. ISR fires automatically. CPU is free for other work.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QUIZ -->
+  <div id="sec-quiz" class="section">
+    <h2>MCQ Quiz — Lecture 06</h2>
+    <p style="font-size:14px;color:var(--text2);margin-bottom:16px">12 questions covering all topics. Select an answer — instant feedback after each one.</p>
+    <div class="progress-bar"><div class="progress-fill" id="quiz-prog" style="width:0%"></div></div>
+    <div id="quiz-container"></div>
+    <div class="score-card" id="score-card" style="display:none">
+      <div style="font-size:14px;color:var(--text2)">Final score</div>
+      <div class="score-big" id="score-val">—</div>
+      <div class="score-sub" id="score-msg"></div>
+      <div class="btn-row">
+        <button class="btn" onclick="resetQuiz()">Try again</button>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  Lecture 06 &mdash; Serial Communication Interfaces in AVR &mdash; New Mansoura University
+</footer>
+
+<script>
+function show(id, btn) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('visible'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('sec-' + id).classList.add('visible');
+  btn.classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+var Q = [
+  {q:"What does UART stand for?",
+   o:["Universal Asynchronous Receiver/Transmitter","Universal Analog Radio Transmitter","Unified Async Register Transfer","Universal Address Routing Table"],
+   a:0, e:"UART = Universal Asynchronous Receiver/Transmitter. It is a hardware circuit for serial communication that does not use a shared clock signal."},
+  {q:"How many data wires does standard UART use for full-duplex communication?",
+   o:["1 wire","2 wires — Tx and Rx","4 wires","8 wires"],
+   a:1, e:"UART needs only 2 data wires: Tx (transmit) and Rx (receive), plus a common GND. Tx of one device connects to Rx of the other."},
+  {q:"What is the value of the UART Start bit?",
+   o:["Always HIGH (1)","Always LOW (0)","Alternates 0 and 1","Determined by parity mode"],
+   a:1, e:"The Start bit is always LOW (0). It signals the beginning of a new frame by pulling the line from idle HIGH down to 0, waking the receiver."},
+  {q:"What does UDRE0 flag in UCSR0A indicate?",
+   o:["A byte has been received","The transmit buffer is empty and ready for new data","The receiver is enabled","A parity error occurred"],
+   a:1, e:"UDRE0 (USART Data Register Empty) = 1 means the transmit buffer (UDR0) is empty and ready to accept new data. Always check this before writing to UDR0."},
+  {q:"Which register(s) set the baud rate in AVR USART?",
+   o:["UCSR0A","UDR0","UBRR0H and UBRR0L","UCSR0C"],
+   a:2, e:"UBRR (USART Baud Rate Register) is a 16-bit register split into UBRR0H (high byte) and UBRR0L (low byte). Formula: UBRR = F_CPU/(16×Baud)−1."},
+  {q:"What does the expression (1 << RXEN0) produce?",
+   o:["It reads the current value of RXEN0","A bitmask with only the RXEN0 bit set to 1","It clears the RXEN0 bit in UCSR0B","It shifts data in UDR0 left by one position"],
+   a:1, e:"1 << RXEN0 shifts binary 1 left by RXEN0 positions. If RXEN0 = 4, result is 00010000 — a mask that sets only bit 4. ORing this into a register enables that bit without disturbing others."},
+  {q:"In UCSR0C, which UCSZ setting selects 8-bit character size?",
+   o:["UCSZ = 000","UCSZ = 011","UCSZ = 110","UCSZ = 111"],
+   a:1, e:"UCSZ2:1:0 = 011 (UCSZ2 in UCSR0B = 0, UCSZ1:0 in UCSR0C = 11) selects 8-bit character size — the most common setting."},
+  {q:"What happens if the two communicating devices use different baud rates?",
+   o:["Communication slows down automatically","Data becomes corrupted / garbled","Devices auto-negotiate the baud rate","Nothing — baud rate has no effect in async mode"],
+   a:1, e:"In asynchronous UART there is no shared clock, so both sides must use exactly the same baud rate and frame format. A mismatch causes bit mis-sampling and garbled data."},
+  {q:"Which register is used to read received data OR write data to transmit?",
+   o:["UCSR0B","UBRR0L","UDR0","UCSR0A"],
+   a:2, e:"UDR0 is the USART I/O Data Register. Writing to it queues data for transmission; reading from it returns the last received byte. It is double-buffered in hardware."},
+  {q:"What does RXC0 flag = 1 in UCSR0A mean?",
+   o:["The receiver hardware is enabled","The transmit buffer is empty","Unread received data is waiting in UDR0","A framing error was detected"],
+   a:2, e:"RXC0 (Receive Complete) = 1 means unread data exists in the receive buffer UDR0. You should poll (or use an interrupt on) this flag before reading UDR0."},
+  {q:"In UCSR0C, setting UMSEL = 0 configures USART in which mode?",
+   o:["Synchronous mode","Asynchronous mode","SPI mode","Master/Slave mode"],
+   a:1, e:"UMSEL (Mode Select): 0 = Asynchronous UART (no shared clock). 1 = Synchronous USART (uses shared XCK clock pin). Most UART applications use asynchronous mode."},
+  {q:"Calculate UBRR for 9600 baud at F_CPU = 16 MHz.",
+   o:["51","103","207","9600"],
+   a:1, e:"UBRR = F_CPU / (16 × Baud) − 1 = 16,000,000 / (16 × 9600) − 1 = 104.17 − 1 ≈ 103. This value is loaded into UBRR0H (high byte) and UBRR0L (low byte)."}
+];
+
+var answered = {}, totalCorrect = 0;
+
+function buildQuiz() {
+  var html = '';
+  Q.forEach(function(q, i) {
+    html += '<div class="mcq-q" id="qq' + i + '">';
+    html += '<div class="mcq-num">Question ' + (i+1) + ' of ' + Q.length + '</div>';
+    html += '<div class="mcq-text">' + q.q + '</div>';
+    html += '<div class="mcq-opts">';
+    q.o.forEach(function(opt, j) {
+      var l = String.fromCharCode(65+j);
+      html += '<button class="mcq-opt" id="opt_'+i+'_'+j+'" onclick="pick('+i+','+j+')">'
+            + '<span class="opt-circle">'+l+'</span>' + opt + '</button>';
+    });
+    html += '</div><div class="mcq-fb" id="fb'+i+'"></div></div>';
+  });
+  document.getElementById('quiz-container').innerHTML = html;
+}
+
+function pick(qi, oi) {
+  if (answered[qi] !== undefined) return;
+  answered[qi] = oi;
+  var correct = (oi === Q[qi].a);
+  if (correct) totalCorrect++;
+  for (var j = 0; j < Q[qi].o.length; j++) {
+    var el = document.getElementById('opt_'+qi+'_'+j);
+    el.disabled = true;
+    if (j === oi) el.classList.add(correct ? 'correct' : 'wrong');
+    else if (j === Q[qi].a && !correct) el.classList.add('show-correct');
+  }
+  var fb = document.getElementById('fb'+qi);
+  fb.className = 'mcq-fb show ' + (correct ? 'fb-ok' : 'fb-err');
+  fb.innerHTML = '<strong>' + (correct ? 'Correct!' : 'Incorrect.') + '</strong> ' + Q[qi].e;
+  var pct = Math.round(Object.keys(answered).length / Q.length * 100);
+  document.getElementById('quiz-prog').style.width = pct + '%';
+  if (Object.keys(answered).length === Q.length) showScore();
+}
+
+function showScore() {
+  var pct = Math.round(totalCorrect / Q.length * 100);
+  var msg = pct >= 90 ? 'Excellent! Outstanding mastery of the material.'
+          : pct >= 70 ? 'Good work! Review the explanations for any wrong answers.'
+          : 'Keep studying — re-read the lecture sections and try again.';
+  var el = document.getElementById('score-val');
+  el.textContent = totalCorrect + ' / ' + Q.length + '  (' + pct + '%)';
+  el.style.color = pct >= 70 ? '#3b6d11' : '#a32d2d';
+  document.getElementById('score-msg').textContent = msg;
+  document.getElementById('score-card').style.display = 'block';
+  document.getElementById('score-card').scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+function resetQuiz() {
+  answered = {}; totalCorrect = 0;
+  document.getElementById('quiz-prog').style.width = '0%';
+  document.getElementById('score-card').style.display = 'none';
+  buildQuiz();
+  window.scrollTo(0, 0);
+}
+
+buildQuiz();
+</script>
+</body>
+</html>
